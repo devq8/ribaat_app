@@ -57,6 +57,7 @@ class RibaatApi implements RibaatApiDataSource {
     final response = await _dio.post<Map<String, dynamic>>(
       '/auth/login/',
       data: {'email': email, 'password': password},
+      options: Options(contentType: Headers.jsonContentType),
     );
     return AuthSession.fromJson(_json(response.data));
   }
@@ -74,6 +75,7 @@ class RibaatApi implements RibaatApiDataSource {
         'email': email,
         'password': password,
       },
+      options: Options(contentType: Headers.jsonContentType),
     );
     return AuthSession.fromJson(_json(response.data));
   }

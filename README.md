@@ -61,6 +61,14 @@ During API testing, Flutter route guards are relaxed so dashboard and lesson
 routes can be opened directly. Authentication still stores the returned JWT
 tokens and attaches the access token to later Dio requests.
 
+For Flutter web, the shared client sends only `Accept` and `Accept-Language`
+on bodyless requests. JSON `Content-Type` is applied only to requests that
+send a JSON body, avoiding unnecessary CORS preflight requests for public
+catalogue reads. Web requests also leave Dio's `sendTimeout` unset because
+browsers do not support it for bodyless requests. Authenticated requests still
+preflight because their `Authorization` header must be allowed by the backend
+CORS policy.
+
 ## Router Foundation
 
 Routing is centralized in `lib/router.dart` with `go_router`. Authentication

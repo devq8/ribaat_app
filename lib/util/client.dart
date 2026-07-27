@@ -75,10 +75,12 @@ class RibaatApiClient {
                 baseUrl: (config ?? RibaatApiConfig.fromEnvironment()).baseUrl,
                 connectTimeout: const Duration(seconds: 15),
                 receiveTimeout: const Duration(seconds: 20),
-                sendTimeout: const Duration(seconds: 15),
+                // Browsers cannot apply a send timeout to requests without a
+                // body. Keeping this unset on web avoids a warning for GET
+                // requests while preserving the native timeout safeguard.
+                sendTimeout: kIsWeb ? null : const Duration(seconds: 15),
                 headers: const {
                   Headers.acceptHeader: Headers.jsonContentType,
-                  Headers.contentTypeHeader: Headers.jsonContentType,
                   'Accept-Language': 'ar',
                 },
               ),
