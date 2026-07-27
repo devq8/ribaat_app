@@ -31,7 +31,7 @@ GoRouter createRibaatRouter({
     initialLocation: initialLocation ?? '/',
     refreshListenable: authController,
     redirect: (BuildContext context, GoRouterState state) {
-      return _redirectFor(authController, state.uri);
+      return _redirectForTesting();
     },
     errorBuilder: (context, state) => const NotFoundPage(),
     routes: [
@@ -63,7 +63,7 @@ GoRouter createRibaatRouter({
         name: RibaatRouteNames.dashboard,
         redirect: (context, state) => authController.isAuthenticated
             ? authController.dashboardLocation
-            : _loginRedirect(state.uri),
+            : '/dashboard/student',
       ),
       GoRoute(
         path: '/dashboard/student',
@@ -101,37 +101,8 @@ GoRouter createRibaatRouter({
   );
 }
 
-String? _redirectFor(AuthController authController, Uri uri) {
-  final path = uri.path;
-  final isAuthRoute = path == '/login' || path == '/register';
-  final isProtected = path.startsWith('/dashboard') || _isLessonRoute(path);
-
-  if (!authController.isAuthenticated) {
-    if (isProtected) {
-      return _loginRedirect(uri);
-    }
-    return null;
-  }
-
-  if (isAuthRoute) {
-    return authController.dashboardLocation;
-  }
-
-  if (path.startsWith('/dashboard/') &&
-      path != authController.dashboardLocation) {
-    return authController.dashboardLocation;
-  }
-
+String? _redirectForTesting() {
+  // Temporary testing mode: keep all routes directly reachable while backend
+  // API integration is being validated.
   return null;
-}
-
-bool _isLessonRoute(String path) {
-  return path.startsWith('/courses/') && path.contains('/lessons/');
-}
-
-String _loginRedirect(Uri uri) {
-  return Uri(
-    path: '/login',
-    queryParameters: {'from': uri.toString()},
-  ).toString();
 }

@@ -1,40 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/api/ribaat_api.dart';
 import '../../theme/ribaat_theme.dart';
 
-class CourseCatalogPage extends StatelessWidget {
+class CourseCatalogPage extends StatefulWidget {
   const CourseCatalogPage({super.key});
 
-  static const _courses = [
-    _CatalogCourse(
-      id: 'sample-course',
-      title: 'متن الورقات في أصول الفقه',
-      instructor: 'عبد العزيز العيدان',
-      category: 'أصول الفقه',
-      level: 'مبتدئ',
-      lessons: 8,
-      duration: '05:40:00',
-    ),
-    _CatalogCourse(
-      id: 'forty-hadith',
-      title: 'الأربعين النووية',
-      instructor: 'أنس اليتامى',
-      category: 'حديث',
-      level: 'مبتدئ',
-      lessons: 11,
-      duration: '06:20:00',
-    ),
-    _CatalogCourse(
-      id: 'sirah-intro',
-      title: 'مقدمة في السيرة',
-      instructor: 'أنس اليتامى',
-      category: 'سيرة',
-      level: 'تمهيدي',
-      lessons: 6,
-      duration: '03:15:00',
-    ),
-  ];
+  @override
+  State<CourseCatalogPage> createState() => _CourseCatalogPageState();
+}
+
+class _CourseCatalogPageState extends State<CourseCatalogPage> {
+  late Future<List<CourseSummary>> _coursesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _coursesFuture = _loadCourses();
+  }
+
+  Future<List<CourseSummary>> _loadCourses() {
+    return context.read<RibaatApiDataSource>().courses();
+  }
+
+  void _reload() {
+    setState(() {
+      _coursesFuture = _loadCourses();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -106,37 +101,71 @@ class CourseCatalogPage extends StatelessWidget {
                 ),
               ),
             ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                tokens.space5,
-                tokens.space3,
-                tokens.space5,
-                tokens.space8,
-              ),
-              sliver: SliverLayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.crossAxisExtent;
-                  final columns = width >= 920
-                      ? 3
-                      : width >= 620
-                          ? 2
-                          : 1;
-                  return SliverGrid(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      crossAxisSpacing: tokens.space4,
-                      mainAxisSpacing: tokens.space4,
-                      childAspectRatio: columns == 1 ? 2.05 : 1.18,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) => _CatalogCourseCard(
-                        course: _courses[index],
-                      ),
-                      childCount: _courses.length,
+            FutureBuilder<List<CourseSummary>>(
+              future: _coursesFuture,
+              builder: (context, snapshot) {
+                final courses = snapshot.data ?? const <CourseSummary>[];
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _CatalogueMessage(
+                      icon: Icons.wifi_off_outlined,
+                      title: 'تعذر تحميل الدورات',
+                      message: 'تحقق من تشغيل الخادم ثم أعد المحاولة.',
+                      actionLabel: 'إعادة المحاولة',
+                      onPressed: _reload,
                     ),
                   );
-                },
-              ),
+                }
+                if (courses.isEmpty) {
+                  return const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _CatalogueMessage(
+                      icon: Icons.menu_book_outlined,
+                      title: 'لا توجد دورات حالياً',
+                      message: 'ستظهر الدورات هنا عند إضافتها في لوحة الإدارة.',
+                    ),
+                  );
+                }
+                return SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    tokens.space5,
+                    tokens.space3,
+                    tokens.space5,
+                    tokens.space8,
+                  ),
+                  sliver: SliverLayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.crossAxisExtent;
+                      final columns = width >= 920
+                          ? 3
+                          : width >= 620
+                              ? 2
+                              : 1;
+                      return SliverGrid(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          crossAxisSpacing: tokens.space4,
+                          mainAxisSpacing: tokens.space4,
+                          childAspectRatio: columns == 1 ? 2.05 : 1.18,
+                        ),
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) => _CatalogCourseCard(
+                            course: courses[index],
+                          ),
+                          childCount: courses.length,
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
             ),
           ],
         ),
@@ -164,7 +193,7 @@ class _FilterChip extends StatelessWidget {
 class _CatalogCourseCard extends StatelessWidget {
   const _CatalogCourseCard({required this.course});
 
-  final _CatalogCourse course;
+  final CourseSummary course;
 
   @override
   Widget build(BuildContext context) {
@@ -197,7 +226,7 @@ class _CatalogCourseCard extends StatelessWidget {
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: () => context.go(
-                      '/courses/${course.id}/lessons/sample-lesson',
+                      '/courses/${course.slug}/lessons/first',
                     ),
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('مشاهدة درس'),
@@ -218,22 +247,51 @@ class _CatalogCourseCard extends StatelessWidget {
   }
 }
 
-class _CatalogCourse {
-  const _CatalogCourse({
-    required this.id,
+class _CatalogueMessage extends StatelessWidget {
+  const _CatalogueMessage({
+    required this.icon,
     required this.title,
-    required this.instructor,
-    required this.category,
-    required this.level,
-    required this.lessons,
-    required this.duration,
+    required this.message,
+    this.actionLabel,
+    this.onPressed,
   });
 
-  final String id;
+  final IconData icon;
   final String title;
-  final String instructor;
-  final String category;
-  final String level;
-  final int lessons;
-  final String duration;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = RibaatThemeTokens.of(context);
+
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.all(tokens.space6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: tokens.green700),
+            SizedBox(height: tokens.space3),
+            Text(title, style: theme.textTheme.titleLarge),
+            SizedBox(height: tokens.space2),
+            Text(
+              message,
+              style: theme.textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+            if (actionLabel != null && onPressed != null) ...[
+              SizedBox(height: tokens.space4),
+              FilledButton(
+                onPressed: onPressed,
+                child: Text(actionLabel!),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

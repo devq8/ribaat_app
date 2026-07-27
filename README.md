@@ -6,9 +6,9 @@ Learning Management System. The backend lives in
 migration from the legacy Laravel Academy LMS.
 
 This Flutter repository currently provides the app foundation, Ribaat design
-theme, and auth-aware route structure. The student dashboard, public course
-catalogue, and protected lesson player exist as first-pass Flutter screens while
-teacher/admin dashboards and backend API integration remain future work.
+theme, auth-aware route structure, and a Dio-backed API layer. The public course
+catalogue, student dashboard, lesson player, and auth forms now load from the
+Django API when a backend is running.
 
 ## Backend Alignment
 
@@ -31,9 +31,35 @@ api/v1/learning/     -> learning.api.urls
 api/v1/certificates/ -> certificates.api.urls
 ```
 
-Until those endpoints are implemented, Flutter API clients should stay thin and
-avoid duplicating backend business rules such as enrolment prerequisites,
-lecture completion, final exam gates, and certificate eligibility.
+Flutter API clients stay thin and avoid duplicating backend business rules such
+as enrolment prerequisites, lecture completion, final exam gates, and
+certificate eligibility.
+
+## API Client And Environments
+
+The shared Dio client lives in `lib/util/client.dart`.
+
+```bash
+# Default development backend
+flutter run --dart-define=RIBAAT_ENV=dev
+
+# Override the backend URL
+flutter run --dart-define=RIBAAT_API_BASE_URL=http://127.0.0.1:8000/api/v1
+
+# Android emulator override
+flutter run --dart-define=RIBAAT_API_BASE_URL=http://10.0.2.2:8000/api/v1
+```
+
+Environment behavior:
+
+| Environment | Default API base URL |
+| --- | --- |
+| `dev` | `http://127.0.0.1:8000/api/v1` |
+| `prod` | Empty until go-live; set `RIBAAT_API_BASE_URL` for production builds. |
+
+During API testing, Flutter route guards are relaxed so dashboard and lesson
+routes can be opened directly. Authentication still stores the returned JWT
+tokens and attaches the access token to later Dio requests.
 
 ## Router Foundation
 
@@ -47,9 +73,9 @@ state is represented by `AuthController`, `AuthStatus`, and `UserRole` in
 | `/login` | Public | Temporary login placeholder; keeps a `from` query value for future post-login redirects. |
 | `/register` | Public | Temporary register placeholder. |
 | `/courses` | Public | Course catalogue/search foundation with sample data. |
-| `/courses/:courseId/lessons/:lessonId` | Protected | Lesson player foundation; guests redirect to login. |
-| `/dashboard` | Protected | Redirects to the authenticated user's role dashboard. |
-| `/dashboard/student` | Student only | Student dashboard adapted from the exported Flutter design. |
+| `/courses/:courseId/lessons/:lessonId` | Open for testing | Lesson player loads API lesson/media/progress data. |
+| `/dashboard` | Open for testing | Redirects to the active role dashboard, or student dashboard for guests. |
+| `/dashboard/student` | Open for testing | Student dashboard loads API enrolment/track/recommendation data. |
 | `/dashboard/teacher` | Teacher only | Placeholder route for the future teacher dashboard. |
 | `/dashboard/admin` | Admin only | Placeholder route for the future admin dashboard. |
 
@@ -96,14 +122,16 @@ flutter test
 ```text
 lib/
   core/auth/               temporary auth state and role model
-  features/auth/           login/register placeholders
+  core/api/                API repositories and response models
+  features/auth/           login/register API forms
   features/courses/        public catalogue/search foundation
   features/dashboard/      role dashboard pages
-  features/lessons/        protected lesson player foundation
+  features/lessons/        API-backed lesson player foundation
   features/not_found/      router error page
   main.dart                App entrypoint and Arabic router shell
   router.dart              go_router configuration and guards
   theme/ribaat_theme.dart  Ribaat ThemeData and design tokens
+  util/client.dart         Dio client and environment configuration
 test/
   widget_test.dart         Auth-aware router smoke tests
 ```
