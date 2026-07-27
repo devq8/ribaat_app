@@ -5,9 +5,10 @@ Learning Management System. The backend lives in
 `/Users/khaledalghanim/Development/Django/ribaat` and is a Django 5.2 LTS
 migration from the legacy Laravel Academy LMS.
 
-This Flutter repository currently provides the app foundation and Ribaat design
-theme. It does not yet contain the complete student, teacher, course, or
-certificate screens.
+This Flutter repository currently provides the app foundation, Ribaat design
+theme, and auth-aware route structure. The student dashboard, public course
+catalogue, and protected lesson player exist as first-pass Flutter screens while
+teacher/admin dashboards and backend API integration remain future work.
 
 ## Backend Alignment
 
@@ -33,6 +34,30 @@ api/v1/certificates/ -> certificates.api.urls
 Until those endpoints are implemented, Flutter API clients should stay thin and
 avoid duplicating backend business rules such as enrolment prerequisites,
 lecture completion, final exam gates, and certificate eligibility.
+
+## Router Foundation
+
+Routing is centralized in `lib/router.dart` with `go_router`. Authentication
+state is represented by `AuthController`, `AuthStatus`, and `UserRole` in
+`lib/core/auth/`.
+
+| Route | Access | Current behavior |
+| --- | --- | --- |
+| `/` | Public | Guests redirect to `/courses`; authenticated users redirect to their role dashboard. |
+| `/login` | Public | Temporary login placeholder; keeps a `from` query value for future post-login redirects. |
+| `/register` | Public | Temporary register placeholder. |
+| `/courses` | Public | Course catalogue/search foundation with sample data. |
+| `/courses/:courseId/lessons/:lessonId` | Protected | Lesson player foundation; guests redirect to login. |
+| `/dashboard` | Protected | Redirects to the authenticated user's role dashboard. |
+| `/dashboard/student` | Student only | Student dashboard adapted from the exported Flutter design. |
+| `/dashboard/teacher` | Teacher only | Placeholder route for the future teacher dashboard. |
+| `/dashboard/admin` | Admin only | Placeholder route for the future admin dashboard. |
+
+The design export at
+`/Users/khaledalghanim/Development/Flutter/ribaat_designs/export/flutter`
+currently contains a student dashboard export only. Catalogue and lesson-player
+screens are therefore themed scaffolds that should be replaced or expanded when
+their final designs and API contracts are available.
 
 ## Theme Foundation
 
@@ -70,18 +95,17 @@ flutter test
 
 ```text
 lib/
-  main.dart                 App entrypoint and Arabic shell
-  theme/ribaat_theme.dart   Ribaat ThemeData and design tokens
+  core/auth/               temporary auth state and role model
+  features/auth/           login/register placeholders
+  features/courses/        public catalogue/search foundation
+  features/dashboard/      role dashboard pages
+  features/lessons/        protected lesson player foundation
+  features/not_found/      router error page
+  main.dart                App entrypoint and Arabic router shell
+  router.dart              go_router configuration and guards
+  theme/ribaat_theme.dart  Ribaat ThemeData and design tokens
 test/
-  widget_test.dart          Startup/theme smoke test
-```
-
-Expected future structure as features are added:
-
-```text
-lib/core/       shared constants, API client setup, theme helpers
-lib/features/   feature folders for auth, catalogue, learning, certificates
-lib/router.dart go_router configuration
+  widget_test.dart         Auth-aware router smoke tests
 ```
 
 ## Backend Notes
