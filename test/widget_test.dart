@@ -1,30 +1,32 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'package:ribaat/main.dart';
+import 'package:ribaat/theme/ribaat_theme.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('Ribaat app starts with the themed Arabic shell', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const RibaatApp());
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    expect(find.text('رباط الحنابلة'), findsOneWidget);
+    expect(find.text('بوابة الطالب'), findsOneWidget);
+    expect(find.text('متابعة'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    final context = tester.element(find.byType(RibaatHomePage));
+    expect(Directionality.of(context), TextDirection.rtl);
+
+    final theme = Theme.of(context);
+    final tokens = RibaatThemeTokens.of(context);
+
+    expect(theme.colorScheme.primary, RibaatTheme.green600);
+    expect(tokens.surfacePage, RibaatTheme.paper50);
+    expect(tokens.radiusLarge, 14);
   });
 }
