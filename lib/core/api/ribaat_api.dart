@@ -21,7 +21,16 @@ abstract class RibaatApiDataSource {
     required String name,
     required String email,
     required String password,
+    String? gender,
+    DateTime? dateOfBirth,
+    String? nationality,
+    String? phoneCountryCode,
+    String? phone,
+    String? country,
+    String? city,
   });
+
+  Future<RegistrationOptions> registrationOptions();
 
   Future<RibaatUser?> me();
 
@@ -67,17 +76,42 @@ class RibaatApi implements RibaatApiDataSource {
     required String name,
     required String email,
     required String password,
+    String? gender,
+    DateTime? dateOfBirth,
+    String? nationality,
+    String? phoneCountryCode,
+    String? phone,
+    String? country,
+    String? city,
   }) async {
+    final data = <String, dynamic>{
+      'name': name,
+      'email': email,
+      'password': password,
+    };
+    _putIfNotBlank(data, 'gender', gender);
+    if (dateOfBirth != null) {
+      data['date_of_birth'] = _dateOnly(dateOfBirth);
+    }
+    _putIfNotBlank(data, 'nationality', nationality);
+    _putIfNotBlank(data, 'phone_country_code', phoneCountryCode);
+    _putIfNotBlank(data, 'phone', phone);
+    _putIfNotBlank(data, 'country', country);
+    _putIfNotBlank(data, 'city', city);
     final response = await _dio.post<Map<String, dynamic>>(
       '/auth/register/',
-      data: {
-        'name': name,
-        'email': email,
-        'password': password,
-      },
+      data: data,
       options: Options(contentType: Headers.jsonContentType),
     );
     return AuthSession.fromJson(_json(response.data));
+  }
+
+  @override
+  Future<RegistrationOptions> registrationOptions() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/auth/registration-options/',
+    );
+    return RegistrationOptions.fromJson(_json(response.data));
   }
 
   @override
@@ -184,6 +218,44 @@ class RibaatUser {
   final String email;
   final String name;
   final String role;
+}
+
+class RegistrationChoice {
+  const RegistrationChoice({required this.value, required this.label});
+
+  factory RegistrationChoice.fromJson(Map<String, dynamic> json) {
+    return RegistrationChoice(
+      value: _string(json['value']),
+      label: _string(json['label']),
+    );
+  }
+
+  final String value;
+  final String label;
+}
+
+class RegistrationOptions {
+  const RegistrationOptions({
+    required this.genders,
+    required this.countries,
+    required this.phoneCountryCodes,
+  });
+
+  factory RegistrationOptions.fromJson(Map<String, dynamic> json) {
+    List<RegistrationChoice> choices(String key) => _list(json[key])
+        .map((item) => RegistrationChoice.fromJson(_json(item)))
+        .toList();
+
+    return RegistrationOptions(
+      genders: choices('genders'),
+      countries: choices('countries'),
+      phoneCountryCodes: choices('phone_country_codes'),
+    );
+  }
+
+  final List<RegistrationChoice> genders;
+  final List<RegistrationChoice> countries;
+  final List<RegistrationChoice> phoneCountryCodes;
 }
 
 class CourseSummary {
@@ -473,6 +545,18 @@ Map<String, dynamic> _json(dynamic value, {Map<String, dynamic>? fallback}) {
     return fallback;
   }
   throw const RibaatApiException('Invalid API response.');
+}
+
+void _putIfNotBlank(Map<String, dynamic> data, String key, String? value) {
+  final trimmed = value?.trim();
+  if (trimmed != null && trimmed.isNotEmpty) {
+    data[key] = trimmed;
+  }
+}
+
+String _dateOnly(DateTime value) {
+  String twoDigits(int number) => number.toString().padLeft(2, '0');
+  return '${value.year}-${twoDigits(value.month)}-${twoDigits(value.day)}';
 }
 
 String _string(dynamic value, {String fallback = ''}) {

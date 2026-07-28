@@ -78,8 +78,8 @@ state is represented by `AuthController`, `AuthStatus`, and `UserRole` in
 | Route | Access | Current behavior |
 | --- | --- | --- |
 | `/` | Public | Guests redirect to `/courses`; authenticated users redirect to their role dashboard. |
-| `/login` | Public | Temporary login placeholder; keeps a `from` query value for future post-login redirects. |
-| `/register` | Public | Temporary register placeholder. |
+| `/login` | Public | Responsive email/password login screen; keeps a `from` query value for post-login redirects. |
+| `/register` | Public | Responsive registration screen with optional Django profile fields and backend-provided choice lists. |
 | `/courses` | Public | Course catalogue/search foundation with sample data. |
 | `/courses/:courseId/lessons/:lessonId` | Open for testing | Lesson player loads API lesson/media/progress data. |
 | `/dashboard` | Open for testing | Redirects to the active role dashboard, or student dashboard for guests. |
@@ -87,11 +87,17 @@ state is represented by `AuthController`, `AuthStatus`, and `UserRole` in
 | `/dashboard/teacher` | Teacher only | Placeholder route for the future teacher dashboard. |
 | `/dashboard/admin` | Admin only | Placeholder route for the future admin dashboard. |
 
-The design export at
-`/Users/khaledalghanim/Development/Flutter/ribaat_designs/export/flutter`
-currently contains a student dashboard export only. Catalogue and lesson-player
-screens are therefore themed scaffolds that should be replaced or expanded when
-their final designs and API contracts are available.
+The login and registration handoff is implemented from
+`design_handoff_login_signup 2`, including the supplied Ribaat branding assets,
+responsive split layout, RTL Arabic forms, and light/dark palettes. Social
+sign-in, password reset, and legal links remain visible but disabled until their
+matching backend integrations are available.
+
+Registration calls `POST /auth/register/` with required name, email, and
+password plus optional gender, date of birth, nationality, phone country code,
+phone, country, and city. `GET /auth/registration-options/` provides the
+canonical Arabic gender, country, and dial-code selections so the mobile app
+does not duplicate Django choice data.
 
 ## Theme Foundation
 

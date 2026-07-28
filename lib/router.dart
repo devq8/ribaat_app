@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/auth/auth_controller.dart';
-import 'features/auth/auth_placeholder_page.dart';
+import 'features/auth/auth_page.dart';
 import 'features/courses/course_catalog_page.dart';
 import 'features/dashboard/role_dashboard_placeholder_page.dart';
 import 'features/dashboard/student_dashboard_page.dart';
@@ -45,16 +45,16 @@ GoRouter createRibaatRouter({
       GoRoute(
         path: '/login',
         name: RibaatRouteNames.login,
-        builder: (context, state) => AuthPlaceholderPage(
-          mode: AuthPlaceholderMode.login,
+        builder: (context, state) => AuthPage(
+          mode: AuthPageMode.login,
           from: state.uri.queryParameters['from'],
         ),
       ),
       GoRoute(
         path: '/register',
         name: RibaatRouteNames.register,
-        builder: (context, state) => AuthPlaceholderPage(
-          mode: AuthPlaceholderMode.register,
+        builder: (context, state) => AuthPage(
+          mode: AuthPageMode.register,
           from: state.uri.queryParameters['from'],
         ),
       ),

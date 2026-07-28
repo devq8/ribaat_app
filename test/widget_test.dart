@@ -113,7 +113,7 @@ void main() {
       initialLocation: '/login',
     );
 
-    expect(find.text('تسجيل الدخول'), findsOneWidget);
+    expect(find.text('تسجيل الدخول'), findsWidgets);
   });
 
   testWidgets('login placeholder links to register', (tester) async {
@@ -123,13 +123,14 @@ void main() {
       initialLocation: '/login?from=/dashboard/student',
     );
 
-    expect(find.text('تسجيل الدخول'), findsOneWidget);
+    expect(find.text('تسجيل الدخول'), findsWidgets);
 
-    await tester.tap(find.text('إنشاء حساب جديد'));
+    final registerLink = find.text('سجل الآن');
+    await tester.ensureVisible(registerLink);
+    await tester.tap(registerLink);
     await tester.pumpAndSettle();
 
-    expect(find.text('إنشاء حساب'), findsOneWidget);
-    expect(find.textContaining('/dashboard/student'), findsOneWidget);
+    expect(find.text('تسجيل حساب جديد'), findsOneWidget);
   });
 
   testWidgets('lesson page renders for authenticated student', (tester) async {
@@ -152,19 +153,91 @@ void main() {
     );
 
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'البريد الإلكتروني'),
+      find.byType(TextFormField).at(0),
       'student@example.com',
     );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'كلمة المرور'),
-      'password123',
-    );
-    await tester.tap(find.text('الدخول'));
+    await tester.enterText(find.byType(TextFormField).at(1), 'password123');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'تسجيل الدخول'));
     await tester.pumpAndSettle();
 
     expect(authController.isAuthenticated, isTrue);
     expect(authController.accessToken, 'access-token');
     expect(find.text('لوحة الطالب'), findsOneWidget);
+  });
+
+  testWidgets('registration displays backend profile selectors',
+      (tester) async {
+    await _pumpRibaatApp(
+      tester,
+      authController: AuthController.guest(),
+      initialLocation: '/register',
+    );
+
+    expect(find.text('الجنس (اختياري)'), findsOneWidget);
+    expect(find.text('تاريخ الميلاد (اختياري)'), findsOneWidget);
+    expect(find.text('الجنسية (اختياري)'), findsOneWidget);
+    expect(find.text('رمز الدولة (اختياري)'), findsOneWidget);
+    expect(find.text('الدولة (اختياري)'), findsOneWidget);
+
+    final genderSelector = find.text('اختر الجنس');
+    await tester.ensureVisible(genderSelector);
+    await tester.tap(genderSelector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ذكر'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ذكر'), findsOneWidget);
+  });
+
+  testWidgets('registration submits selected optional profile data',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final api = _FakeRibaatApi();
+    await _pumpRibaatApp(
+      tester,
+      authController: AuthController.guest(),
+      initialLocation: '/register',
+      api: api,
+    );
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'طالب جديد');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'new@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(2), 'password123');
+    await tester.enterText(find.byType(TextFormField).at(3), 'password123');
+    await tester.enterText(find.byType(TextFormField).at(4), '90000000');
+    await tester.enterText(find.byType(TextFormField).at(5), 'مسقط');
+
+    await _selectRegistrationOption(tester, 'اختر الجنس', 'ذكر');
+    await _selectRegistrationOption(tester, 'اختر الجنسية', 'عُمان / Oman');
+    await _selectRegistrationOption(
+      tester,
+      'اختر رمز الدولة',
+      '+968 (عُمان / Oman)',
+    );
+    await _selectRegistrationOption(tester, 'اختر الدولة', 'عُمان / Oman');
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    final submitButton = find.widgetWithText(ElevatedButton, 'تسجيل');
+    expect(tester.widget<ElevatedButton>(submitButton).onPressed, isNotNull);
+    await tester.tap(submitButton);
+    await tester.pumpAndSettle();
+
+    expect(api.lastRegistration, isNotNull);
+    expect(api.lastRegistration!.name, 'طالب جديد');
+    expect(api.lastRegistration!.gender, 'male');
+    expect(api.lastRegistration!.nationality, 'Oman');
+    expect(api.lastRegistration!.phoneCountryCode, '+968');
+    expect(api.lastRegistration!.phone, '90000000');
+    expect(api.lastRegistration!.country, 'Oman');
+    expect(api.lastRegistration!.city, 'مسقط');
   });
 
   test('api config validates production base url', () {
@@ -226,7 +299,27 @@ Future<void> _pumpRibaatApp(
   await tester.pumpAndSettle();
 }
 
+Future<void> _selectRegistrationOption(
+  WidgetTester tester,
+  String selectorLabel,
+  String optionLabel,
+) async {
+  final selector = find.text(selectorLabel);
+  await tester.ensureVisible(selector);
+  await tester.tap(selector);
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(optionLabel),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 class _FakeRibaatApi implements RibaatApiDataSource {
+  RegistrationRequest? lastRegistration;
+
   @override
   Future<List<CertificateSummary>> certificates() async {
     return const [];
@@ -284,8 +377,39 @@ class _FakeRibaatApi implements RibaatApiDataSource {
     required String name,
     required String email,
     required String password,
+    String? gender,
+    DateTime? dateOfBirth,
+    String? nationality,
+    String? phoneCountryCode,
+    String? phone,
+    String? country,
+    String? city,
   }) {
+    lastRegistration = RegistrationRequest(
+      name: name,
+      email: email,
+      gender: gender,
+      dateOfBirth: dateOfBirth,
+      nationality: nationality,
+      phoneCountryCode: phoneCountryCode,
+      phone: phone,
+      country: country,
+      city: city,
+    );
     return login(email: email, password: password);
+  }
+
+  @override
+  Future<RegistrationOptions> registrationOptions() async {
+    return const RegistrationOptions(
+      genders: [RegistrationChoice(value: 'male', label: 'ذكر')],
+      countries: [
+        RegistrationChoice(value: 'Oman', label: 'عُمان / Oman'),
+      ],
+      phoneCountryCodes: [
+        RegistrationChoice(value: '+968', label: '+968 (عُمان / Oman)'),
+      ],
+    );
   }
 
   @override
@@ -336,4 +460,28 @@ class _FakeRibaatApi implements RibaatApiDataSource {
     title: 'الدرس الأول',
     isCompleted: false,
   );
+}
+
+class RegistrationRequest {
+  const RegistrationRequest({
+    required this.name,
+    required this.email,
+    this.gender,
+    this.dateOfBirth,
+    this.nationality,
+    this.phoneCountryCode,
+    this.phone,
+    this.country,
+    this.city,
+  });
+
+  final String name;
+  final String email;
+  final String? gender;
+  final DateTime? dateOfBirth;
+  final String? nationality;
+  final String? phoneCountryCode;
+  final String? phone;
+  final String? country;
+  final String? city;
 }

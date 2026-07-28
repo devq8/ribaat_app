@@ -49,17 +49,47 @@ void main() {
         throwsA(isA<DioException>()),
       );
       await expectLater(
+        api.register(
+          name: 'طالب جديد',
+          email: 'new@example.com',
+          password: 'password123',
+          gender: 'male',
+          dateOfBirth: DateTime(1990, 4, 12),
+          nationality: 'Oman',
+          phoneCountryCode: '+968',
+          phone: '90000000',
+          country: 'Oman',
+          city: 'Muscat',
+        ),
+        throwsA(isA<DioException>()),
+      );
+      await expectLater(
         api.markLessonComplete(courseSlug: 'course', lessonId: 'lesson'),
         throwsA(isA<DioException>()),
       );
 
-      expect(requests, hasLength(3));
+      expect(requests, hasLength(4));
       expect(requests[0].method, 'GET');
       expect(requests[0].contentType, isNull);
       expect(requests[1].method, 'POST');
       expect(requests[1].contentType, Headers.jsonContentType);
       expect(requests[2].method, 'POST');
-      expect(requests[2].contentType, isNull);
+      expect(requests[2].path, '/auth/register/');
+      expect(requests[2].contentType, Headers.jsonContentType);
+      expect(requests[2].data, {
+        'name': 'طالب جديد',
+        'email': 'new@example.com',
+        'password': 'password123',
+        'gender': 'male',
+        'date_of_birth': '1990-04-12',
+        'nationality': 'Oman',
+        'phone_country_code': '+968',
+        'phone': '90000000',
+        'country': 'Oman',
+        'city': 'Muscat',
+      });
+      expect(requests[3].method, 'POST');
+      expect(requests[3].contentType, isNull);
     });
   });
 }
